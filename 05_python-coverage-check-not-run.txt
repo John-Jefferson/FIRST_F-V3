@@ -1,0 +1,12 @@
+Finding: The QA coverage validator could not run.
+
+Evidence:
+- The QA package's test:coverage command requires Python.
+- Python is not installed or available in this environment.
+
+Impact:
+- Coverage validation is unknown; no coverage pass is claimed.
+
+Fix / next step:
+- Run the existing scripts/validate_coverage.py with a supported Python installation in the QA package, then include its result in the next report.
+- No new Python tooling was installed for this check.
