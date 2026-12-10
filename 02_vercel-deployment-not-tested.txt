@@ -1,15 +1,17 @@
-Finding: Vercel Preview was found, but app behavior could not be tested because the deployment requires Vercel authentication.
+Finding: The production Vercel app is reachable, but live Supabase reset delivery is not verified.
 
 Evidence:
-- GitHub PR #127 reported a Ready Preview at https://first-f-v3-git-med2143-report-1-first-f-v3.vercel.app.
-- Requests to both / and /main.html redirected to Vercel login/SSO.
-- No production deployment URL was identified.
+- https://first5-v4.vercel.app/ and /main.html both returned HTTP 200.
+- A browser test using a dummy address and mocked Auth endpoint confirmed the app requests redirect_to=https://first5-v4.vercel.app/main.html.
+- A Vercel password-change flow using a fake recovery token and mocked Auth user/update responses passed UI validation and displayed the success state.
+- No request was sent to Supabase, no email was sent, and no account password was changed.
+- The separate report-branch Preview at https://first-f-v3-git-med2143-report-1-first-f-v3.vercel.app redirects to Vercel SSO when unauthenticated.
 
 Impact:
-- Local tests do not establish that the protected Preview or production deployment has the same behavior or environment configuration.
+- The production UI behavior is verified, but Supabase's deployed URL allowlist, real reset-email delivery, and actual password update remain unverified.
 
 Fix / next step:
-- Open the Preview while signed in to the authorized Vercel account, or provide an accessible production URL, then rerun browser checks.
-- Confirm the deployment contains the latest password-recovery code and has the required environment variables configured for its Vercel environment.
+- In Supabase Auth > URL Configuration, set Site URL to https://first5-v4.vercel.app and add https://first5-v4.vercel.app/main.html to allowed Redirect URLs.
+- Request a fresh reset from the production Vercel app and confirm the email link returns to that host.
 
-Status: The Preview endpoint was found but is not publicly accessible for testing.
+Status: Vercel UI tests passed with mocked Auth. Real delivery awaits Supabase URL configuration and a controlled account test.
