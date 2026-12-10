@@ -270,6 +270,143 @@ function Modal({ title, subtitle, onClose, children, wide = false }) {
     </div>
   );
 }
+
+function PermanentDeleteModal({ target, onClose, onPreview, onDelete }) {
+  const [impact, setImpact] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadImpact() {
+      try {
+        const result = await onPreview(target.table, target.key);
+        if (!active) return;
+        if (result?.error) {
+          setError(result.error);
+        } else if (!result?.root || !Array.isArray(result.records)) {
+          setError('Could not load the records affected by this deletion.');
+        } else {
+          setImpact(result);
+          setSelectedIds(result.records.map((record) => record.id));
+        }
+      } catch (loadError) {
+        if (active) setError(loadError.message || 'Could not load deletion details.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    loadImpact();
+    return () => {
+      active = false;
+    };
+  }, [target.table, target.key]);
+
+  function close() {
+    if (!deleting) onClose();
+  }
+
+  function toggleRecord(id) {
+    setSelectedIds((current) => current.includes(id)
+      ? current.filter((selectedId) => selectedId !== id)
+      : [...current, id]);
+  }
+
+  async function confirmDelete() {
+    if (!impact || selectedIds.length !== impact.records.length) return;
+
+    setDeleting(true);
+    setError('');
+    try {
+      const result = await onDelete(target.table, target.key, selectedIds);
+      if (result?.error) {
+        setError(result.error);
+        return;
+      }
+      onClose();
+    } catch (deleteError) {
+      setError(deleteError.message || 'Could not permanently delete this record.');
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <Modal
+      title="Permanently delete record?"
+      subtitle={target.label}
+      onClose={close}
+      wide
+    >
+      <div className="modal-body">
+        <Alert message={error ? { type: 'error', text: error } : null} />
+        {loading ? (
+          <p role="status">Checking related records...</p>
+        ) : impact ? (
+          <>
+            <p className="delete-impact-summary">
+              This permanently deletes {impact.root.label} and its related records. This action cannot be undone.
+            </p>
+            <div className="delete-impact-actions">
+              <span>{selectedIds.length} of {impact.records.length} related items selected</span>
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => setSelectedIds(
+                  selectedIds.length === impact.records.length
+                    ? []
+                    : impact.records.map((record) => record.id),
+                )}
+                disabled={deleting}
+              >
+                {selectedIds.length === impact.records.length ? 'Deselect all' : 'Select all'}
+              </button>
+            </div>
+            <ul className="delete-impact-list">
+              {impact.records.map((record) => (
+                <li key={record.id}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(record.id)}
+                      onChange={() => toggleRecord(record.id)}
+                      disabled={deleting}
+                    />
+                    <span>
+                      {record.label}
+                      <small>
+                        {record.table}{record.count ? ` · ${record.count} records` : ''}
+                      </small>
+                    </span>
+                  </label>
+                </li>
+              ))}
+              {!impact.records.length && <li>No related records will be deleted.</li>}
+            </ul>
+          </>
+        ) : null}
+        <div className="modal-actions">
+          <button className="button button-outline" type="button" onClick={close} disabled={deleting}>
+            Cancel
+          </button>
+          <button
+            className="button button-danger"
+            type="button"
+            onClick={confirmDelete}
+            disabled={loading || !impact || selectedIds.length !== impact.records.length || deleting}
+          >
+            {deleting ? 'Deleting...' : 'Permanently delete'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 function PasswordField({ id, label, value, onChange, autoComplete = 'new-password', minLength, helpText }) {
   const [visible, setVisible] = useState(false);
 
@@ -648,8 +785,9 @@ function ResetPasswordModal({ onUpdatePassword, onClose }) {
     </Modal>
   );
 }
-function CustomerModal({ customer, error, onClose, onSave }) {
+function CustomerModal({ customer, error, onClearError, onClose, onSave }) {
   const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
   const [form, setForm] = useState({
     custNo: customer?.custNo || '',
     custName: customer?.custName || '',
@@ -658,6 +796,8 @@ function CustomerModal({ customer, error, onClose, onSave }) {
   });
 
   function update(event) {
+    setMessage('');
+    onClearError();
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
   }
 
@@ -671,12 +811,8 @@ function CustomerModal({ customer, error, onClose, onSave }) {
       const cleaned = Object.fromEntries(
         Object.entries(form).map(([key, value]) => [key, value.trim()])
       );
-
-      if (Object.values(cleaned).some((value) => !value)) {
-        return;
-      }
-
-      await onSave(cleaned);
+      const result = await onSave(cleaned);
+      if (result?.error) setMessage(result.error);
     } finally {
       setSaving(false);
     }
@@ -689,10 +825,12 @@ function CustomerModal({ customer, error, onClose, onSave }) {
       onClose={onClose}
     >
       <form className="modal-body" onSubmit={submit}>
-        <Alert message={error ? { type: 'error', text: error } : null} />
+        <Alert message={message || error ? { type: 'error', text: message || error } : null} />
         <div className="form-group">
           <label htmlFor="custNo">Customer number</label>
-          <input id="custNo" name="custNo" value={form.custNo} onChange={update} readOnly={Boolean(customer)} required maxLength={5} />
+          {customer
+            ? <input id="custNo" name="custNo" value={form.custNo} onChange={update} readOnly required maxLength={5} />
+            : <p className="form-help">Assigned automatically when the customer is saved (C0001, C0002, ...).</p>}
         </div>
         <div className="form-group">
           <label htmlFor="custName">Company name</label>
@@ -704,7 +842,12 @@ function CustomerModal({ customer, error, onClose, onSave }) {
         </div>
         <div className="form-group">
           <label htmlFor="custPayterms">Payment terms</label>
-          <input id="custPayterms" name="payterms" value={form.payterms} onChange={update} placeholder="e.g. N30" required maxLength={3} />
+          <select id="custPayterms" name="payterms" value={form.payterms} onChange={update} required>
+            <option value="">Select payment terms</option>
+            <option value="COD">COD</option>
+            <option value="30D">30D</option>
+            <option value="45D">45D</option>
+          </select>
         </div>
         <div className="modal-actions">
           <button className="button button-outline" type="button" onClick={onClose}>Cancel</button>
@@ -869,10 +1012,11 @@ function CustomersPage({ user, users, customers, onSave, onChangeState, onDelete
     const result = await onSave(form, editing?.custNo);
     if (result.error) {
       setError(result.error);
-      return;
+      return result;
     }
     setEditing(null);
     setError('');
+    return {};
   }
 
   function openForm(customer = null) {
@@ -992,6 +1136,7 @@ function CustomersPage({ user, users, customers, onSave, onChangeState, onDelete
         <CustomerModal
           customer={editing.custNo ? editing : null}
           error={error}
+          onClearError={() => setError('')}
           onClose={() => setEditing(null)}
           onSave={save}
         />
@@ -1005,7 +1150,7 @@ const COLLECTIONS = {
   products: {
     label: 'Products', singular: 'product', permission: 'products',
     key: ['prodCode'], fields: [
-      { key: 'prodCode', label: 'Product code' }, { key: 'description', label: 'Description' },
+      { key: 'prodCode', label: 'Product code', generated: true, generatedHelp: 'Assigned automatically when the product is saved (P0001, P0002, ...).' }, { key: 'description', label: 'Description' },
       { key: 'unit', label: 'Unit' },
     ],
   },
@@ -1019,7 +1164,7 @@ const COLLECTIONS = {
   employees: {
     label: 'Employees', singular: 'employee', permission: 'hr.emp',
     key: ['empNo'], fields: [
-      { key: 'empNo', label: 'Employee no.' }, { key: 'firstName', label: 'First name' },
+      { key: 'empNo', label: 'Employee no.', generated: true, generatedHelp: 'Assigned automatically when the employee is saved.' }, { key: 'firstName', label: 'First name' },
       { key: 'lastName', label: 'Last name' }, { key: 'gender', label: 'Gender' },
       { key: 'birthDate', label: 'Birth date', type: 'date' }, { key: 'hireDate', label: 'Hire date', type: 'date' },
       { key: 'sepDate', label: 'Separation date', type: 'date', optional: true },
@@ -1045,7 +1190,7 @@ const COLLECTIONS = {
   sales: {
     label: 'Transactions', singular: 'sale', permission: 'sales',
     key: ['transNo'], fields: [
-      { key: 'transNo', label: 'Transaction no.' }, { key: 'salesDate', label: 'Sales date', type: 'date' },
+      { key: 'transNo', label: 'Transaction no.', generated: true, generatedHelp: 'Assigned automatically when the transaction is saved (TR000009, TR000010, ...).' }, { key: 'salesDate', label: 'Sales date', type: 'date' },
       { key: 'custNo', label: 'Customer', type: 'select', source: 'customers', sourceKey: 'custNo', sourceLabel: 'custName' },
       { key: 'empNo', label: 'Sales employee', type: 'select', source: 'employees', sourceKey: 'empNo', sourceLabel: 'firstName' },
     ],
@@ -1077,14 +1222,18 @@ function recordDatabaseKey(record, collection) {
   ]));
 }
 
-function RecordModal({ collection, record, data, customers, error, onClose, onSave }) {
+function RecordModal({ collection, record, data, customers, error, onClearError, onClose, onSave }) {
   const config = COLLECTIONS[collection];
   const [form, setForm] = useState(() => Object.fromEntries(
     config.fields.map((field) => [field.key, record?.[field.key] ?? '']),
   ));
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
-  const update = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
+  const update = (event) => {
+    setMessage('');
+    onClearError();
+    setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
+  };
   const sources = { ...data, customers };
 
   async function submit(event) {
@@ -1095,7 +1244,7 @@ function RecordModal({ collection, record, data, customers, error, onClose, onSa
   setSaving(true);
 
   try {
-    const result = await onSave(collection, form, record ? recordKey(record, collection) : null);
+    const result = await onSave(form);
     if (result.error) setMessage(result.error);
     else onClose();
   } finally {
@@ -1116,7 +1265,9 @@ function RecordModal({ collection, record, data, customers, error, onClose, onSa
             return (
               <div className="form-group" key={field.key}>
                 <label htmlFor={`record-${field.key}`}>{field.label}</label>
-                {field.type === 'select' ? (
+                {field.generated && !record ? (
+                  <p className="form-help">{field.generatedHelp || 'Assigned automatically when saved.'}</p>
+                ) : field.type === 'select' ? (
                   <select id={`record-${field.key}`} name={field.key} value={form[field.key]} onChange={update} required>
                             <option value="">Select {field.label.toLowerCase()}</option>
                     {fieldOptions.map((option) => (
@@ -1237,7 +1388,7 @@ function RecordsPage({ section, user, users, data, customers, onSave, onChangeSt
           </tbody>
         </table></div>
       </section>
-      {modalOpen && <RecordModal collection={collection} record={editing} data={data} customers={customers} error={error} onClose={() => { setEditing(null); setModalOpen(false); }} onSave={save} />}
+      {modalOpen && <RecordModal collection={collection} record={editing} data={data} customers={customers} error={error} onClearError={() => setError('')} onClose={() => { setEditing(null); setModalOpen(false); }} onSave={save} />}
       {deleting && <PermanentDeleteModal target={deleting} onClose={() => setDeleting(null)} onPreview={onDeletePreview} onDelete={onPermanentDelete} />}
     </>
   );
@@ -1663,7 +1814,6 @@ return () => {
   async function reloadWorkspace() {
     if (!authUser || !supabase) return;
     setDataLoading(true);
-    setLoading(true);
     setDataError('');
     try {
       const workspace = await loadWorkspace(authUser.id);
@@ -1679,13 +1829,14 @@ return () => {
             : 'Your email is confirmed. An administrator must approve your account before you can enter.');
       }
     } catch (error) {
-      setCurrentUser(null);
-      setUsers([]);
-      setData(EMPTY_DATA);
+      if (!currentUser) {
+        setCurrentUser(null);
+        setUsers([]);
+        setData(EMPTY_DATA);
+      }
       setDataError(error.message || 'Could not load your Hope workspace.');
     } finally {
       setDataLoading(false);
-      setLoading(false);
     }
   }
 
@@ -1730,25 +1881,46 @@ return () => {
 
   async function saveCustomer(form, editNo) {
     const record = {
-      custNo: form.custNo.trim(),
+      ...(editNo ? { custNo: form.custNo.trim() } : {}),
       custName: form.custName.trim(),
       address: form.address.trim(),
       payterms: form.payterms.trim(),
     };
-    if (Object.values(record).some((value) => !value)) return { error: 'Fill in every field.' };
-    return saveRecord('customers', record, ['custNo'], editNo || null);
+    const invalidFields = [
+      ['Company name', record.custName],
+      ['Address', record.address],
+      ['Payment terms', record.payterms],
+    ].filter(([, value]) => !value);
+    if (invalidFields.length) {
+      return { error: `Complete these required fields: ${invalidFields.map(([label]) => label).join(', ')}.` };
+    }
+    const result = await saveRecord('customers', record, ['custNo'], editNo || null);
+    if (result.error?.includes('"pay_ck"')) {
+      return { error: 'Payment terms must match a value allowed by the database. Check an existing customer or the customer.pay_ck constraint.' };
+    }
+    return result;
   }
 
   async function saveModuleRecord(collection, form, editKey) {
     const config = COLLECTIONS[collection];
-    const record = Object.fromEntries(config.fields.map((field) => [
+    const formFields = config.fields.filter((field) => !(field.generated && !editKey));
+    const record = Object.fromEntries(formFields.map((field) => [
       field.key,
       field.type === 'number' ? Number(form[field.key]) : String(form[field.key] ?? '').trim(),
     ]));
-    if (config.fields.some((field) => !field.optional && (
+    const invalidFields = formFields.filter((field) => !field.optional && (
       record[field.key] === '' || record[field.key] === null
       || (field.type === 'number' && (!Number.isFinite(record[field.key]) || record[field.key] <= 0))
-    ))) return { error: 'Complete every required field with a valid value.' };
+    ));
+    if (invalidFields.length) {
+      return { error: `Complete these required fields with valid values: ${invalidFields.map((field) => field.label).join(', ')}.` };
+    }
+    if (collection === 'employees' && record.birthDate > record.hireDate) {
+      return { error: 'Hire date cannot be earlier than birth date.' };
+    }
+    if (collection === 'employees' && record.sepDate && record.sepDate < record.hireDate) {
+      return { error: 'Separation date cannot be earlier than hire date.' };
+    }
     return saveRecord(collection, record, config.key, editKey);
   }
 

@@ -31,8 +31,10 @@ In the Supabase SQL Editor, run these migrations in timestamp order using an aut
 3. `supabase/migrations/20261121000000_restore_permission_based_erp_writes.sql` restores the per-action permissions used by `hopeWeb.html`, enforced by RLS.
 4. `supabase/migrations/20261122000000_controlled_permanent_deletion.sql` allows parent soft deletes with retained history and adds an audited, server-only hard-delete RPC.
 5. `supabase/migrations/20261122010000_allow_confirmed_payment_deletion.sql` lets the confirmed delete flow remove linked legacy payments in the same transaction.
+6. `supabase/migrations/20261210000000_employee_number_sequence.sql` assigns the next numeric employee number in the database when a new employee is inserted without one.
+7. `supabase/migrations/20261210010000_customer_product_sales_id_sequences.sql` assigns sequential `C0001`, `P0001`, and `TR000009` identifiers in the database when new customers, products, or sales are inserted without an identifier.
 
-For a new database, apply all five migrations in timestamp order. If earlier migrations are already applied, apply the missing migrations in order. Do not deploy the connected app or accept production writes until the migrations have succeeded. The existing project previously allowed anonymous table reads; the code changes alone do not close that access or install the new database policies.
+For a new database, apply all seven migrations in timestamp order. If earlier migrations are already applied, apply the missing migrations in order. Do not deploy the connected app or accept production writes until the migrations have succeeded. The existing project previously allowed anonymous table reads; the code changes alone do not close that access or install the new database policies.
 
 The first Auth registration for `johnjefferson.leonardo@gmail.com` becomes the initial active superadmin if no superadmin profile exists. Register that address through the app and confirm its email. Other public registrations are pending until an administrator approves them. On approval, a User with no existing permissions receives the same starter permissions as `hopeWeb.html`; admins can then adjust them in User Management. Existing active accounts with no permissions need an admin to assign rights there. Configure the local and hosted Auth redirect URLs in Supabase Auth settings.
 
