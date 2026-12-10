@@ -1,21 +1,23 @@
-HOPE ERP local QA summary
+HOPE ERP QA summary
 
-Scope: Local Client app plus a read-only check of the report branch's Vercel Preview. The Preview URL was found, but Vercel SSO blocks unauthenticated access; the production URL was not identified.
+Scope: Local Client and deployed app at https://first5-v4.vercel.app. All Auth requests in browser tests were mocked; no real email or password change was performed.
 
 Passed:
 - Production build completed successfully.
-- GET http://127.0.0.1:5173/main.html returned HTTP 200.
-- All 6 Playwright smoke tests passed after updating stale QA selectors and expectations.
-- Forgot-password UI validation and success handling passed with a mocked Supabase recovery response. No reset email was sent.
-- The screenshot provided afterward shows a real reset link redirecting to localhost:3000 instead of Vercel; see the diagnostic and fix steps in 09_reset-link-redirects-to-localhost.txt.
+- Local GET http://127.0.0.1:5173/main.html returned HTTP 200.
+- All 7 local Playwright smoke tests passed.
+- The Vercel app returned HTTP 200 for / and /main.html.
+- On Vercel, the Forgot Password request with a dummy address produced redirect_to=https://first5-v4.vercel.app/main.html in the mocked request.
+- On Vercel, the change-password screen, minimum-length and confirmation validation, recovery-session handling, and mocked update-success UI passed using a fake recovery token.
 - QA readiness reported 14 checks and 0 failures.
 - Local Supabase URL and publishable-key settings are present; values are intentionally not included here.
 
 Needs follow-up:
-- Four readiness checks are marked REVIEW, not passed: compare the permission catalogue with the guide, inspect per-action UI guards, test live Supabase authentication, and inspect deployed RLS policies.
-- Live role-based tests and real password-reset delivery were not run because no dedicated QA accounts/credentials were configured. No production authentication, reset email, or ERP write was attempted.
+- The screenshot's old reset link targets localhost:3000. The Vercel app now requests the correct redirect; update Supabase Auth URL Configuration to set Site URL to https://first5-v4.vercel.app and allow https://first5-v4.vercel.app/main.html, then request a new email from the Vercel app.
+- Real Supabase email delivery and a real account password change were not tested. No real email, password, or ERP write was submitted.
+- Four readiness checks remain REVIEW: compare the permission catalogue with the guide, inspect per-action UI guards, test live Supabase authentication, and inspect deployed RLS policies.
 - The Python coverage validator was not run because Python is unavailable in this environment.
-- Vite reported a 513.69 kB minified JavaScript chunk, above its 500 kB advisory threshold. The build still passes.
-- The branch Preview at https://first-f-v3-git-med2143-report-1-first-f-v3.vercel.app redirects to Vercel login when checked without an authenticated session. Vercel-hosted app behavior remains unverified.
+- Vite reported a 513.69 kB minified JavaScript chunk, above its 500 kB advisory threshold; the build still passes.
+- The separate report-branch Preview at https://first-f-v3-git-med2143-report-1-first-f-v3.vercel.app redirects to Vercel SSO when unauthenticated.
 
 See the numbered text files in this folder for each finding, limitation, and recommended next step.
