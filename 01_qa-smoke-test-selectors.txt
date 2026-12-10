@@ -11,5 +11,5 @@ Fix:
 - Removed the obsolete sign-in minimum-length assertion while retaining required-field and invalid-email checks.
 
 Verification:
-- All 5 local Playwright smoke tests pass.
+- All 6 local Playwright smoke tests pass, including the mocked Forgot Password flow.
 - No app behavior was changed for this finding.
