@@ -1,0 +1,15 @@
+Finding: Vercel Preview was found, but app behavior could not be tested because the deployment requires Vercel authentication.
+
+Evidence:
+- GitHub PR #127 reported a Ready Preview at https://first-f-v3-git-med2143-report-1-first-f-v3.vercel.app.
+- Requests to both / and /main.html redirected to Vercel login/SSO.
+- No production deployment URL was identified.
+
+Impact:
+- Local tests do not establish that the protected Preview or production deployment has the same behavior or environment configuration.
+
+Fix / next step:
+- Open the Preview while signed in to the authorized Vercel account, or provide an accessible production URL, then rerun browser checks.
+- Confirm the deployment contains the latest password-recovery code and has the required environment variables configured for its Vercel environment.
+
+Status: The Preview endpoint was found but is not publicly accessible for testing.
