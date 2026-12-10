@@ -1,6 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { supabase, supabaseConfigured } from './supabase.js';
 
+function isPasswordRecoveryRedirect() {
+  const hashParams = new URLSearchParams(window.location.hash.slice(1));
+  const searchParams = new URLSearchParams(window.location.search);
+  return hashParams.get('type') === 'recovery' || searchParams.get('type') === 'recovery';
+}
+
 const PERMISSIONS = [
   'customers.view', 'customers.add', 'customers.edit', 'customers.delete',
   'products.view', 'products.add', 'products.edit', 'products.delete',
@@ -175,7 +181,7 @@ async function requestPasswordReset(email) {
   const { error } = await supabase.auth.resetPasswordForEmail(
     email.trim(),
     {
-      redirectTo: `${window.location.origin}/main.html`,
+      redirectTo: new URL('/main.html', window.location.origin).toString(),
     }
   );
 
@@ -196,6 +202,12 @@ return {};
 async function updatePassword(password) {
   if (!supabase) {
     return { error: 'Supabase is not configured.' };
+  }
+
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) return { error: sessionError.message };
+  if (!sessionData.session) {
+    return { error: 'This password-reset link is invalid or expired. Request a new reset email.' };
   }
 
   const { error } = await supabase.auth.updateUser({
@@ -1801,6 +1813,20 @@ export default function App() {
       return undefined;
     }
 
+    const recoveryRedirect = isPasswordRecoveryRedirect();
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+
+      setAuthUser(session?.user || null);
+      setAppError('');
+
+      if (event === 'PASSWORD_RECOVERY' || (recoveryRedirect && event === 'INITIAL_SESSION' && session)) {
+        setAuthMode('reset-password');
+      }
+    });
+
+    if (recoveryRedirect) setAuthMode('reset-password');
+
     supabase.auth.getSession().then(({ data: sessionData, error }) => {
       if (!active) return;
       if (error) setAppError(`Could not restore sign-in: ${error.message}`);
@@ -1811,21 +1837,11 @@ export default function App() {
       setAppError(`Could not connect to Supabase Auth: ${error.message}`);
       setLoading(false);
     });
-   const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
-  if (!active) return;
-
-  setAuthUser(session?.user || null);
-  setAppError('');
-
-  if (event === 'PASSWORD_RECOVERY') {
-    setAuthMode('reset-password');
-  }
-});
-return () => {
-     active = false;
-     listener.subscription.unsubscribe();
-   };
- }, []);
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
 
   async function reloadWorkspace() {
     if (!authUser || !supabase) return;
