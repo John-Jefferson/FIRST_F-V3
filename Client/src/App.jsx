@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { supabase, supabaseConfigured } from './supabase.js';
 
 const PERMISSIONS = [
@@ -1225,6 +1225,14 @@ function recordDatabaseKey(record, collection) {
 
 function RecordModal({ collection, record, data, customers, error, onClearError, onClose, onSave }) {
   const config = COLLECTIONS[collection];
+  const formRef = useRef(null);
+
+  useEffect(() => {
+    const firstField = formRef.current?.querySelector(
+      'input:not([readonly]), select, textarea'
+    );
+    firstField?.focus();
+  }, []);
   const [form, setForm] = useState(() => Object.fromEntries(
     config.fields.map((field) => [field.key, record?.[field.key] ?? '']),
   ));
@@ -1255,7 +1263,7 @@ function RecordModal({ collection, record, data, customers, error, onClearError,
 
   return (
     <Modal title={`${record ? 'Edit' : 'Add'} ${config.singular}`} subtitle="Keep your workspace records up to date." onClose={onClose} wide>
-      <form className="modal-body" onSubmit={submit}>
+      <form ref={formRef} className="modal-body" onSubmit={submit}>
         <Alert message={message || error ? { type: 'error', text: message || error } : null} />
         <div className="record-form-grid">
           {config.fields.map((field) => {
@@ -1281,6 +1289,7 @@ function RecordModal({ collection, record, data, customers, error, onClearError,
                   <input
                     id={`record-${field.key}`}
                     name={field.key}
+                    autoFocus
                     type={field.type || 'text'}
                     min={field.type === 'number' ? '0' : undefined}
                     step={field.type === 'number' ? 'any' : undefined}
