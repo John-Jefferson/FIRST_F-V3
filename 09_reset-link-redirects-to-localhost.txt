@@ -4,18 +4,18 @@ Evidence:
 - The supplied screenshot shows the browser navigating to localhost:3000 with a recovery access token in the URL fragment.
 - The browser reports ERR_CONNECTION_REFUSED, which means no app is listening at that local address.
 - The current local Client code requests a reset redirect to /main.html on the origin that is currently serving the app. A Vercel deployment using this code should therefore target its own Vercel origin.
-- The report branch's Vercel Preview URL is https://first-f-v3-git-med2143-report-1-first-f-v3.vercel.app; unauthenticated requests redirect to Vercel login.
+- The live app at https://first5-v4.vercel.app was tested with a mocked recovery request; it supplied redirect_to=https://first5-v4.vercel.app/main.html.
+- The separate report-branch Preview URL is https://first-f-v3-git-med2143-report-1-first-f-v3.vercel.app and redirects to Vercel login when unauthenticated.
 
 Likely cause:
-- The link may have been generated from an older app build or while the app was open on localhost:3000; alternatively, Supabase may be falling back to its configured Site URL because the requested Vercel redirect is not allowlisted. The screenshot alone cannot distinguish these causes.
+- The Vercel app requests the correct production redirect. The localhost link is likely an old email generated from the local app or Supabase falling back because the Vercel redirect is not allowlisted. The screenshot alone cannot distinguish those causes.
 
 Fix:
-1. In Supabase Dashboard > Authentication > URL Configuration, set Site URL to the actual Vercel production URL (not localhost).
-2. Add the exact production URL ending in /main.html to the allowed Redirect URLs. To test the report branch Preview, also allow https://first-f-v3-git-med2143-report-1-first-f-v3.vercel.app/main.html.
-3. Ensure the latest Client password-recovery code is deployed to Vercel.
-4. Open the Vercel site, request a new reset email there, and use that new email. Existing links keep their original localhost destination and cannot be changed after they are sent.
+1. In Supabase Dashboard > Authentication > URL Configuration, set Site URL to https://first5-v4.vercel.app (not localhost).
+2. Add https://first5-v4.vercel.app/main.html to the allowed Redirect URLs.
+3. Open https://first5-v4.vercel.app, request a new reset email there, and use that new email. Existing links keep their original localhost destination and cannot be changed after they are sent.
 
 Security:
 - The screenshot exposes a recovery access token in the address bar. Treat that link as sensitive; do not share the full URL. Request a fresh reset link after fixing the redirect.
 
-Status: Redirect misconfiguration is confirmed by the screenshot; the underlying cause and live Supabase/Vercel settings could not be verified from the workspace.
+Status: The screenshot's localhost redirect is confirmed. The production app requests the correct Vercel redirect in a mocked test; live Supabase allowlist settings and real email delivery remain unverified.
