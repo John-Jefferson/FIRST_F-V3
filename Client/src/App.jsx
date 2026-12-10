@@ -1138,7 +1138,10 @@ function CustomersPage({ user, users, customers, onSave, onChangeState, onDelete
           customer={editing.custNo ? editing : null}
           error={error}
           onClearError={() => setError('')}
-          onClose={() => setEditing(null)}
+          onClose={() => {
+          setEditing(null);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
           onSave={save}
         />
       )}
@@ -1398,7 +1401,7 @@ function RecordsPage({ section, user, users, data, customers, onSave, onChangeSt
           </tbody>
         </table></div>
       </section>
-      {modalOpen && <RecordModal collection={collection} record={editing} data={data} customers={customers} error={error} onClearError={() => setError('')} onClose={() => { setEditing(null); setModalOpen(false); }} onSave={save} />}
+      {modalOpen && <RecordModal collection={collection} record={editing} data={data} customers={customers} error={error} onClearError={() => setError('')} onClose={() => {setEditing(null); setModalOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} onSave={save} />}
       {deleting && <PermanentDeleteModal target={deleting} onClose={() => setDeleting(null)} onPreview={onDeletePreview} onDelete={onPermanentDelete} />}
     </>
   );
@@ -1718,6 +1721,9 @@ function UserManagement({ user, users, onSave, onDelete, onStatus, onPermissions
 
 function Dashboard({ user, users, customers, data, dataError, dataLoading, onReloadData, appError, clearError, onLogout, onCustomerSave, onCustomerState, onRecordSave, onRecordState, onUserSave, onUserDelete, onUserStatus, onUserPermissions, onDeletePreview, onPermanentDelete }) {
   const [activePage, setActivePage] = useState('dashboard');
+  useEffect(() => {
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}, [activePage]);
   const visibleModules = MODULES.filter((module) => {
     if (module.adminOnly) return isAdmin(user);
     return !module.permission || hasPermission(user, module.permission, users);
