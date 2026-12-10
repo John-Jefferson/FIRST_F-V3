@@ -1,0 +1,11 @@
+Finding: Vite reports a large JavaScript chunk.
+
+Evidence:
+- The production build succeeds, but reports a 513.69 kB minified JavaScript asset, above the configured 500 kB advisory threshold.
+
+Impact:
+- This is a build-time performance advisory, not a build failure. It may affect initial download and parse time, particularly on slower connections.
+
+Fix / next step:
+- If performance testing confirms an impact, split noncritical screens/modules with dynamic imports or configure Rollup manual chunks, then measure the production build and initial-load behavior.
+- No code splitting change was made during this QA/report task.

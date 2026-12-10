@@ -1,0 +1,20 @@
+Finding: The password-reset link opens localhost:3000 instead of the deployed Vercel site.
+
+Evidence:
+- The supplied screenshot shows the browser navigating to localhost:3000 with a recovery access token in the URL fragment.
+- The browser reports ERR_CONNECTION_REFUSED, which means no app is listening at that local address.
+- The current local Client code requests a reset redirect to /main.html on the origin that is currently serving the app. A Vercel deployment using this code should therefore target its own Vercel origin.
+
+Likely cause:
+- The link may have been generated from an older app build or while the app was open on localhost:3000; alternatively, Supabase may be falling back to its configured Site URL because the requested Vercel redirect is not allowlisted. The screenshot alone cannot distinguish these causes.
+
+Fix:
+1. In Supabase Dashboard > Authentication > URL Configuration, set Site URL to the actual Vercel production URL.
+2. Add the exact Vercel URL ending in /main.html to the allowed Redirect URLs. Add the specific preview URL too if testing a preview deployment.
+3. Ensure the latest Client password-recovery code is deployed to Vercel.
+4. Open the Vercel site, request a new reset email there, and use that new email. Existing links keep their original localhost destination and cannot be changed after they are sent.
+
+Security:
+- The screenshot exposes a recovery access token in the address bar. Treat that link as sensitive; do not share the full URL. Request a fresh reset link after fixing the redirect.
+
+Status: Redirect misconfiguration is confirmed by the screenshot; the underlying cause and live Supabase/Vercel settings could not be verified from the workspace.

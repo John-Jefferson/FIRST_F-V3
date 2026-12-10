@@ -1,0 +1,15 @@
+Finding: Live Supabase authentication, reset-email delivery, and role-specific tests remain unverified.
+
+Evidence:
+- The local readiness check identifies Supabase authentication integration but marks live authentication as REVIEW.
+- No dedicated QA role accounts or credentials were configured.
+- The local smoke suite intentionally blocks requests to external services and does not submit credentials.
+- Forgot-password email submission was tested only with a mocked Supabase response; no real email was sent.
+
+Impact:
+- Sign-in, real account recovery email delivery, role navigation, and server-side authorization behavior have not been verified against the live service.
+
+Fix / next step:
+- Configure dedicated test accounts in a staging environment for each required role and run the read-only role suite there.
+- Test password recovery only with a controlled test mailbox and explicitly approved account; do not use production users.
+- Do not treat this as a confirmed application defect until the controlled tests run.

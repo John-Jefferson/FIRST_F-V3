@@ -1,0 +1,12 @@
+Finding: Add/edit/delete UI guards need manual authorization review.
+
+Evidence:
+- The QA readiness script could not confirm per-action guards and marked this item REVIEW.
+
+Impact:
+- This is an unverified check, not a confirmed UI authorization bug.
+
+Fix / next step:
+- Inspect each add, edit, and delete control for each role against the intended permission matrix.
+- Verify denied operations are also rejected by Supabase policies; client-side hiding alone is not an authorization boundary.
+- Record any confirmed missing guard as its own issue report after role-based verification.

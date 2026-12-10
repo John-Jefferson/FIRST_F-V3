@@ -1,0 +1,15 @@
+Finding: Vercel-hosted deployment could not be tested.
+
+Evidence:
+- No Vercel deployment URL was present in the workspace files.
+- The Client folder has no linked .vercel project configuration.
+- The Vercel CLI is not installed.
+
+Impact:
+- Local tests do not establish that the currently deployed Vercel build has the same code or environment configuration.
+
+Fix / next step:
+- Provide the exact deployed URL, or link the intended Vercel project, then rerun the browser checks against that deployment.
+- Confirm the deployment contains the latest password-recovery changes and has the required environment variables configured for its Vercel environment.
+
+Status: Blocked pending the deployment URL/project access. No URL was guessed.
