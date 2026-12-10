@@ -1,0 +1,15 @@
+Finding: QA smoke tests used outdated UI selectors and expectations.
+
+Evidence:
+- The test suite expected "Welcome back", #login-email, #login-password, #register-email, and #register-password.
+- The current app uses "Welcome Back", #loginEmail, #loginPassword, #regEmail, and #regPassword.
+- The test also expected a minimum-length attribute on the sign-in password, but the app intentionally does not set one for existing accounts.
+- Initial run: 2 passed and 3 failed because of these stale test assumptions.
+
+Fix:
+- Updated the smoke test selectors and title expectation to match the current UI.
+- Removed the obsolete sign-in minimum-length assertion while retaining required-field and invalid-email checks.
+
+Verification:
+- All 5 local Playwright smoke tests pass.
+- No app behavior was changed for this finding.
