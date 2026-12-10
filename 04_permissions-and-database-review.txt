@@ -1,0 +1,15 @@
+Finding: Authorization and database policy review is still required.
+
+Evidence:
+- The readiness check found 41 permission codes in the current source, while the QA guide describes 36 action rights.
+- The readiness check requires manual inspection of add/edit/delete UI guards.
+- Nine local SQL migration files were found; deployed row-level security policies were not checked.
+
+Impact:
+- The count difference and unreviewed guards/policies are review items, not confirmed authorization defects.
+- A local code check cannot prove the policies deployed to Supabase match the source migrations.
+
+Fix / next step:
+- Compare each permission code and action with the QA guide, document any intentional extra rights, and verify each UI action is gated by the corresponding right.
+- Review the deployed Supabase RLS policies against all nine migrations in a controlled environment.
+- Run role-based read-only tests after dedicated QA accounts are available.
