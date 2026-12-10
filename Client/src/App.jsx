@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { supabase, supabaseConfigured } from './supabase.js';
 
 const PERMISSIONS = [
@@ -1138,7 +1138,10 @@ function CustomersPage({ user, users, customers, onSave, onChangeState, onDelete
           customer={editing.custNo ? editing : null}
           error={error}
           onClearError={() => setError('')}
-          onClose={() => setEditing(null)}
+          onClose={() => {
+          setEditing(null);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
           onSave={save}
         />
       )}
@@ -1225,6 +1228,14 @@ function recordDatabaseKey(record, collection) {
 
 function RecordModal({ collection, record, data, customers, error, onClearError, onClose, onSave }) {
   const config = COLLECTIONS[collection];
+  const formRef = useRef(null);
+
+  useEffect(() => {
+    const firstField = formRef.current?.querySelector(
+      'input:not([readonly]), select, textarea'
+    );
+    firstField?.focus();
+  }, []);
   const [form, setForm] = useState(() => Object.fromEntries(
     config.fields.map((field) => [field.key, record?.[field.key] ?? '']),
   ));
@@ -1255,7 +1266,7 @@ function RecordModal({ collection, record, data, customers, error, onClearError,
 
   return (
     <Modal title={`${record ? 'Edit' : 'Add'} ${config.singular}`} subtitle="Keep your workspace records up to date." onClose={onClose} wide>
-      <form className="modal-body" onSubmit={submit}>
+      <form ref={formRef} className="modal-body" onSubmit={submit}>
         <Alert message={message || error ? { type: 'error', text: message || error } : null} />
         <div className="record-form-grid">
           {config.fields.map((field) => {
@@ -1281,6 +1292,7 @@ function RecordModal({ collection, record, data, customers, error, onClearError,
                   <input
                     id={`record-${field.key}`}
                     name={field.key}
+                    autoFocus
                     type={field.type || 'text'}
                     min={field.type === 'number' ? '0' : undefined}
                     step={field.type === 'number' ? 'any' : undefined}
@@ -1389,7 +1401,7 @@ function RecordsPage({ section, user, users, data, customers, onSave, onChangeSt
           </tbody>
         </table></div>
       </section>
-      {modalOpen && <RecordModal collection={collection} record={editing} data={data} customers={customers} error={error} onClearError={() => setError('')} onClose={() => { setEditing(null); setModalOpen(false); }} onSave={save} />}
+      {modalOpen && <RecordModal collection={collection} record={editing} data={data} customers={customers} error={error} onClearError={() => setError('')} onClose={() => {setEditing(null); setModalOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} onSave={save} />}
       {deleting && <PermanentDeleteModal target={deleting} onClose={() => setDeleting(null)} onPreview={onDeletePreview} onDelete={onPermanentDelete} />}
     </>
   );
@@ -1709,6 +1721,9 @@ function UserManagement({ user, users, onSave, onDelete, onStatus, onPermissions
 
 function Dashboard({ user, users, customers, data, dataError, dataLoading, onReloadData, appError, clearError, onLogout, onCustomerSave, onCustomerState, onRecordSave, onRecordState, onUserSave, onUserDelete, onUserStatus, onUserPermissions, onDeletePreview, onPermanentDelete }) {
   const [activePage, setActivePage] = useState('dashboard');
+  useEffect(() => {
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}, [activePage]);
   const visibleModules = MODULES.filter((module) => {
     if (module.adminOnly) return isAdmin(user);
     return !module.permission || hasPermission(user, module.permission, users);
