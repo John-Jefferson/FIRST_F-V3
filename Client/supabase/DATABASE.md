@@ -33,10 +33,21 @@ This document outlines the database security framework, access control policies,
   * Records permanently removed records in `erp_permanent_delete_audit`.
 
 ### 5. `20261122010000_allow_confirmed_payment_deletion.sql`
-* **Purpose:** Includes linked payment rows in the confirmed permanent-delete transaction.
+* **Purpose:** Extends the legacy hard-delete RPC to account for linked payment rows.
 * **Key Mechanisms:**
-  * Deletes payments before their linked sales and records the payment count in the audit table.
-  * Restricts the wrapper RPC to `service_role`; callers must pass the Edge Function's permission and impact checks.
+  * Adds payment deletion to the audited transaction. This RPC is removed by the soft-delete-only migration.
+
+### 6. `20261210000000_employee_number_sequence.sql`
+* **Purpose:** Assigns the next numeric employee number when one is not supplied.
+
+### 7. `20261210010000_customer_product_sales_id_sequences.sql`
+* **Purpose:** Assigns sequential customer, product, and sales identifiers when they are not supplied.
+
+### 8. `20261211000000_soft_delete_only.sql`
+* **Purpose:** Enforces soft-delete-only behavior for ERP data.
+* **Key Mechanisms:**
+  * Blocks `DELETE` and `TRUNCATE` operations on ERP tables, including requests made with elevated database roles.
+  * Removes the server-only hard-delete RPCs; records are archived by updating `is_deleted`.
 
 ---
 
@@ -45,8 +56,8 @@ This document outlines the database security framework, access control policies,
 | Role | Read Access (`SELECT`) | Write Access (`INSERT`, `UPDATE`, `DELETE`) |
 | :--- | :--- | :--- |
 | **Anonymous / Public** | Blocked (`FALSE`) | Blocked (`FALSE`) |
-| **Active User** | Allowed only for assigned modules and reports | Allowed only for individually assigned actions; the selected record's delete permission covers its related rows |
-| **Administrator / Superadmin** | Allowed across ERP modules | Allowed across ERP modules; permanent deletion, including linked payments, is performed through the server-only confirmed flow |
+| **Active User** | Allowed only for assigned modules and reports | Allowed only for individually assigned actions; delete permission marks records inactive |
+| **Administrator / Superadmin** | Allowed across ERP modules | Allowed across ERP modules; deleted records can be restored but not physically removed through ERP operations |
 
 ---
 

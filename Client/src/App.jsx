@@ -284,142 +284,6 @@ function Modal({ title, subtitle, onClose, children, wide = false }) {
   );
 }
 
-function PermanentDeleteModal({ target, onClose, onPreview, onDelete }) {
-  const [impact, setImpact] = useState(null);
-  const [selectedIds, setSelectedIds] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadImpact() {
-      try {
-        const result = await onPreview(target.table, target.key);
-        if (!active) return;
-        if (result?.error) {
-          setError(result.error);
-        } else if (!result?.root || !Array.isArray(result.records)) {
-          setError('Could not load the records affected by this deletion.');
-        } else {
-          setImpact(result);
-          setSelectedIds(result.records.map((record) => record.id));
-        }
-      } catch (loadError) {
-        if (active) setError(loadError.message || 'Could not load deletion details.');
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-
-    loadImpact();
-    return () => {
-      active = false;
-    };
-  }, [target.table, target.key]);
-
-  function close() {
-    if (!deleting) onClose();
-  }
-
-  function toggleRecord(id) {
-    setSelectedIds((current) => current.includes(id)
-      ? current.filter((selectedId) => selectedId !== id)
-      : [...current, id]);
-  }
-
-  async function confirmDelete() {
-    if (!impact || selectedIds.length !== impact.records.length) return;
-
-    setDeleting(true);
-    setError('');
-    try {
-      const result = await onDelete(target.table, target.key, selectedIds);
-      if (result?.error) {
-        setError(result.error);
-        return;
-      }
-      onClose();
-    } catch (deleteError) {
-      setError(deleteError.message || 'Could not permanently delete this record.');
-    } finally {
-      setDeleting(false);
-    }
-  }
-
-  return (
-    <Modal
-      title="Permanently delete record?"
-      subtitle={target.label}
-      onClose={close}
-      wide
-    >
-      <div className="modal-body">
-        <Alert message={error ? { type: 'error', text: error } : null} />
-        {loading ? (
-          <p role="status">Checking related records...</p>
-        ) : impact ? (
-          <>
-            <p className="delete-impact-summary">
-              This permanently deletes {impact.root.label} and its related records. This action cannot be undone.
-            </p>
-            <div className="delete-impact-actions">
-              <span>{selectedIds.length} of {impact.records.length} related items selected</span>
-              <button
-                className="text-button"
-                type="button"
-                onClick={() => setSelectedIds(
-                  selectedIds.length === impact.records.length
-                    ? []
-                    : impact.records.map((record) => record.id),
-                )}
-                disabled={deleting}
-              >
-                {selectedIds.length === impact.records.length ? 'Deselect all' : 'Select all'}
-              </button>
-            </div>
-            <ul className="delete-impact-list">
-              {impact.records.map((record) => (
-                <li key={record.id}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.includes(record.id)}
-                      onChange={() => toggleRecord(record.id)}
-                      disabled={deleting}
-                    />
-                    <span>
-                      {record.label}
-                      <small>
-                        {record.table}{record.count ? ` · ${record.count} records` : ''}
-                      </small>
-                    </span>
-                  </label>
-                </li>
-              ))}
-              {!impact.records.length && <li>No related records will be deleted.</li>}
-            </ul>
-          </>
-        ) : null}
-        <div className="modal-actions">
-          <button className="button button-outline" type="button" onClick={close} disabled={deleting}>
-            Cancel
-          </button>
-          <button
-            className="button button-danger"
-            type="button"
-            onClick={confirmDelete}
-            disabled={loading || !impact || selectedIds.length !== impact.records.length || deleting}
-          >
-            {deleting ? 'Deleting...' : 'Permanently delete'}
-          </button>
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
 function PasswordField({ id, label, value, onChange, autoComplete = 'new-password', minLength, helpText }) {
   const [visible, setVisible] = useState(false);
 
@@ -747,10 +611,7 @@ function ResetPasswordModal({ onUpdatePassword, onClose }) {
       if (result.error) {
         setMessage({ type: 'error', text: result.error });
       } else {
-        setMessage({
-          type: 'success',
-          text: 'Your password has been updated successfully.',
-        });
+        await onClose();
       }
     } catch (error) {
       setMessage({
@@ -996,7 +857,7 @@ function Overview({ user, users, data, onNavigate }) {
   );
 }
 
-function CustomersPage({ user, users, customers, onSave, onChangeState, onDeletePreview, onPermanentDelete }) {
+function CustomersPage({ user, users, customers, onSave, onChangeState }) {
   const admin = isAdmin(user);
   const canAdd = hasPermission(user, 'customers.add', users);
   const canEdit = hasPermission(user, 'customers.edit', users);
@@ -1004,7 +865,6 @@ function CustomersPage({ user, users, customers, onSave, onChangeState, onDelete
   const [filter, setFilter] = useState('active');
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState(null);
-  const [deleting, setDeleting] = useState(null);
   const [error, setError] = useState('');
 
   const filteredCustomers = useMemo(() => {
@@ -1124,15 +984,6 @@ function CustomersPage({ user, users, customers, onSave, onChangeState, onDelete
                           Delete
                         </button>
                       )}
-                      {canDelete && (
-                        <button className="table-action table-action-danger" onClick={() => setDeleting({
-                          table: 'customer',
-                          key: { custno: customer.custNo },
-                          label: customer.custName || customer.custNo,
-                        })}>
-                          Delete permanently
-                        </button>
-                      )}
                     </div>
                   </td>
                 )}
@@ -1157,7 +1008,6 @@ function CustomersPage({ user, users, customers, onSave, onChangeState, onDelete
           onSave={save}
         />
       )}
-      {deleting && <PermanentDeleteModal target={deleting} onClose={() => setDeleting(null)} onPreview={onDeletePreview} onDelete={onPermanentDelete} />}
     </section>
   );
 }
@@ -1229,13 +1079,6 @@ const SECTION_TABS = {
 
 function recordKey(record, collection) {
   return COLLECTIONS[collection].key.map((key) => record[key]).join('|');
-}
-
-function recordDatabaseKey(record, collection) {
-  return Object.fromEntries(ERP_TABLES[collection].keys.map((field) => [
-    field,
-    record[DATABASE_FIELD_NAMES[field] || field],
-  ]));
 }
 
 function RecordModal({ collection, record, data, customers, error, onClearError, onClose, onSave }) {
@@ -1329,12 +1172,11 @@ function RecordModal({ collection, record, data, customers, error, onClearError,
   );
 }
 
-function RecordsPage({ section, user, users, data, customers, onSave, onChangeState, onDeletePreview, onPermanentDelete }) {
+function RecordsPage({ section, user, users, data, customers, onSave, onChangeState }) {
   const [collection, setCollection] = useState(SECTION_TABS[section][0]);
   const [filter, setFilter] = useState('active');
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState(null);
-  const [deleting, setDeleting] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [error, setError] = useState('');
   const config = COLLECTIONS[collection];
@@ -1401,11 +1243,6 @@ function RecordsPage({ section, user, users, data, customers, onSave, onChangeSt
                   {record.isDeleted ? isAdmin(user) && <button className="table-action" onClick={() => onChangeState(collection, recordKey(record, collection), false)}>Restore</button>
                     : canEdit && <button className="table-action" onClick={() => { setEditing(record); setModalOpen(true); setError(''); }}>Edit</button>}
                   {!record.isDeleted && canDelete && <button className="table-action table-action-danger" onClick={() => window.confirm(`Mark this ${config.singular} inactive?`) && onChangeState(collection, recordKey(record, collection), true)}>Delete</button>}
-                  {canDelete && <button className="table-action table-action-danger" onClick={() => setDeleting({
-                    table: ERP_TABLES[collection].name,
-                    key: recordDatabaseKey(record, collection),
-                    label: `${config.singular} ${recordKey(record, collection)}`,
-                  })}>Delete permanently</button>}
                 </div></td>}
               </tr>
             ))}
@@ -1414,7 +1251,6 @@ function RecordsPage({ section, user, users, data, customers, onSave, onChangeSt
         </table></div>
       </section>
       {modalOpen && <RecordModal collection={collection} record={editing} data={data} customers={customers} error={error} onClearError={() => setError('')} onClose={() => {setEditing(null); setModalOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} onSave={save} />}
-      {deleting && <PermanentDeleteModal target={deleting} onClose={() => setDeleting(null)} onPreview={onDeletePreview} onDelete={onPermanentDelete} />}
     </>
   );
 }
@@ -1731,7 +1567,7 @@ function UserManagement({ user, users, onSave, onDelete, onStatus, onPermissions
   );
 }
 
-function Dashboard({ user, users, customers, data, dataError, dataLoading, onReloadData, appError, clearError, onLogout, onCustomerSave, onCustomerState, onRecordSave, onRecordState, onUserSave, onUserDelete, onUserStatus, onUserPermissions, onDeletePreview, onPermanentDelete }) {
+function Dashboard({ user, users, customers, data, dataError, dataLoading, onReloadData, appError, clearError, onLogout, onCustomerSave, onCustomerState, onRecordSave, onRecordState, onUserSave, onUserDelete, onUserStatus, onUserPermissions }) {
   const [activePage, setActivePage] = useState('dashboard');
   useEffect(() => {
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -1773,8 +1609,8 @@ function Dashboard({ user, users, customers, data, dataError, dataLoading, onRel
           {dataError && <div className="app-notice"><Alert message={{ type: 'error', text: dataError }} /></div>}
           {appError && <div className="app-notice"><Alert message={{ type: 'error', text: appError }} /><button className="icon-button" onClick={clearError} aria-label="Dismiss error">×</button></div>}
           {currentPage.id === 'dashboard' && <Overview user={user} users={users} data={data} onNavigate={setActivePage} />}
-          {currentPage.id === 'customers' && <CustomersPage user={user} users={users} customers={customers} onSave={onCustomerSave} onChangeState={onCustomerState} onDeletePreview={onDeletePreview} onPermanentDelete={onPermanentDelete} />}
-          {['products', 'hr', 'sales'].includes(currentPage.id) && <RecordsPage key={currentPage.id} section={currentPage.id} user={user} users={users} data={data} customers={customers} onSave={onRecordSave} onChangeState={onRecordState} onDeletePreview={onDeletePreview} onPermanentDelete={onPermanentDelete} />}
+          {currentPage.id === 'customers' && <CustomersPage user={user} users={users} customers={customers} onSave={onCustomerSave} onChangeState={onCustomerState} />}
+          {['products', 'hr', 'sales'].includes(currentPage.id) && <RecordsPage key={currentPage.id} section={currentPage.id} user={user} users={users} data={data} customers={customers} onSave={onRecordSave} onChangeState={onRecordState} />}
           {currentPage.id === 'reports' && <ReportsPage user={user} users={users} data={data} customers={customers} />}
           {currentPage.id === 'users' && <UserManagement user={user} users={users} onSave={onUserSave} onDelete={onUserDelete} onStatus={onUserStatus} onPermissions={onUserPermissions} />}
           {currentPage.id === 'audit' && <AuditLogPage />}
@@ -1804,6 +1640,18 @@ export default function App() {
 
   if (error) setAppError(`Could not sign out: ${error.message}`);
 }
+
+  async function closePasswordReset() {
+    if (supabase) {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        setAppError(`Could not sign out: ${error.message}`);
+        return;
+      }
+    }
+    window.history.replaceState(null, '', window.location.pathname);
+    setAuthMode(null);
+  }
 
   useEffect(() => {
     let active = true;
@@ -1973,31 +1821,6 @@ export default function App() {
     await reloadWorkspace();
   }
 
-  async function invokePermanentDelete(body) {
-    const { data: result, error } = await supabase.functions.invoke('permanently-delete', { body });
-    if (!error) {
-      return result && typeof result === 'object'
-        ? result
-        : { error: 'The permanent-delete service returned an empty response.' };
-    }
-    if (error.context && typeof error.context.json === 'function') {
-      const response = await error.context.json().catch(() => null);
-      if (response && typeof response.error === 'string') return { error: response.error };
-    }
-    return { error: error.message };
-  }
-
-  async function previewPermanentDelete(table, key) {
-    return invokePermanentDelete({ action: 'preview', table, key });
-  }
-
-  async function permanentlyDelete(table, key, selectedIds) {
-    const result = await invokePermanentDelete({ action: 'delete', table, key, selectedIds });
-    if (result.error) return result;
-    await reloadWorkspace();
-    return {};
-  }
-
   async function saveUser(form, editEmail) {
   if (!isAdmin(currentUser)) {
     return { error: 'Only administrators can manage accounts.' };
@@ -2131,10 +1954,7 @@ export default function App() {
     {authMode === 'reset-password' ? (
   <ResetPasswordModal
     onUpdatePassword={updatePassword}
-    onClose={() => {
-      setAuthMode(null);
-      signOut();
-    }}
+    onClose={closePasswordReset}
   />
 ) : currentUser?.status === 'active' && data ? (
       <Dashboard
@@ -2156,8 +1976,6 @@ export default function App() {
         onUserDelete={deleteUser}
         onUserStatus={changeUserStatus}
         onUserPermissions={changeUserPermissions}
-        onDeletePreview={previewPermanentDelete}
-        onPermanentDelete={permanentlyDelete}
       />
     ) : loading || (authUser && !currentUser && !dataError) ? (
       <div className="storage-warning" role="status">
