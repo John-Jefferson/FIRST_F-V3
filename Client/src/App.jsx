@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { supabase, supabaseConfigured } from './supabase.js';
+import { isPasswordRecoveryRedirect, supabase, supabaseConfigured } from './supabase.js';
 
 const PERMISSIONS = [
   'customers.view', 'customers.add', 'customers.edit', 'customers.delete',
@@ -1777,7 +1777,7 @@ export default function App() {
   const [authUser, setAuthUser] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
   const [users, setUsers] = useState([]);
-  const [authMode, setAuthMode] = useState(null);
+  const [authMode, setAuthMode] = useState(isPasswordRecoveryRedirect ? 'reset-password' : null);
   const [appError, setAppError] = useState('');
   const [data, setData] = useState(EMPTY_DATA);
   const [dataError, setDataError] = useState('');
@@ -1801,6 +1801,17 @@ export default function App() {
       return undefined;
     }
 
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+
+      setAuthUser(session?.user || null);
+      setAppError('');
+
+      if (event === 'PASSWORD_RECOVERY') {
+        setAuthMode('reset-password');
+      }
+    });
+
     supabase.auth.getSession().then(({ data: sessionData, error }) => {
       if (!active) return;
       if (error) setAppError(`Could not restore sign-in: ${error.message}`);
@@ -1811,20 +1822,11 @@ export default function App() {
       setAppError(`Could not connect to Supabase Auth: ${error.message}`);
       setLoading(false);
     });
-   const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
-  if (!active) return;
 
-  setAuthUser(session?.user || null);
-  setAppError('');
-
-  if (event === 'PASSWORD_RECOVERY') {
-    setAuthMode('reset-password');
-  }
-});
-return () => {
-     active = false;
-     listener.subscription.unsubscribe();
-   };
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
  }, []);
 
   async function reloadWorkspace() {

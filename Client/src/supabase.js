@@ -5,6 +5,11 @@
 
 import { createClient } from '@supabase/supabase-js';
 
+const recoveryRedirectParams = typeof window === 'undefined'
+  ? new URLSearchParams()
+  : new URLSearchParams(`${window.location.search.slice(1)}&${window.location.hash.slice(1)}`);
+export const isPasswordRecoveryRedirect = recoveryRedirectParams.get('type') === 'recovery';
+
 // Retrieve secure environment variables injected by Vite
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
