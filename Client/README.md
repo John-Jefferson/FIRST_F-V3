@@ -38,6 +38,8 @@ For a new database, apply all seven migrations in timestamp order. If earlier mi
 
 The first Auth registration for `johnjefferson.leonardo@gmail.com` becomes the initial active superadmin if no superadmin profile exists. Register that address through the app and confirm its email. Other public registrations are pending until an administrator approves them. On approval, a User with no existing permissions receives the same starter permissions as `hopeWeb.html`; admins can then adjust them in User Management. Existing active accounts with no permissions need an admin to assign rights there. Configure the local and hosted Auth redirect URLs in Supabase Auth settings.
 
+Password reset emails return to the site that requested them at `/main.html`. Set Supabase Auth's Site URL to the production Vercel origin and allowlist both the production `/main.html` URL and `http://localhost:5173/main.html` for local testing.
+
 The sign-in form shows the initial Superadmin account email. Its password is the one chosen during Supabase Auth registration; it cannot be retrieved or displayed by the app. If that account has not been registered yet, use **Create an account** with this email and choose a password.
 
 ## Deploy account-management function
